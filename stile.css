@@ -43,3 +43,13 @@ select,button{font:inherit;font-weight:600;min-height:44px;border:1px solid #b9c
 .coppia div{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,28px);gap:6px;text-align:center;font-variant-numeric:tabular-nums}.coppia div>:first-child{text-align:left}.coppia .w{font-weight:800}
 footer{padding-block:14px 32px;font-size:14px;color:var(--grigio)}
 @media(max-width:560px){th,td{padding-inline:3px;font-size:15px}th{font-size:13px}.m{display:none}h1{font-size:23px}.sfida{font-size:15px}td.n span{gap:6px}}
+.gara.viva{background:var(--rosso)}.viva .quando b{display:inline-block;background:#fff;color:var(--rosso);border-radius:6px;padding:1px 8px;margin-right:6px}
+.viva .ora{text-align:center;font-size:14px;margin:12px 0 0}
+.collab button,.collab input,.collab select{width:100%;min-height:50px;font:inherit;font-weight:600}.collab input{border:1px solid #8f9cbd;border-radius:10px;padding:0 12px}
+.collab label{display:block;margin:12px 0 4px;font-weight:600}.collab .forte{background:var(--blu);color:#fff;border-color:transparent;margin-top:14px;min-height:56px;font-weight:700}.collab .verde{background:#0f6e40}.collab .rosso{background:var(--rosso)}
+.due{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stato{font-weight:600;color:#0f6e40;margin:12px 0 0}.attesa{color:#8a4b00}.avviso{background:var(--noi);border-radius:10px;padding:10px 12px;font-weight:600}
+.evento{display:grid;grid-template-columns:44px minmax(0,1fr) 84px;gap:8px;align-items:center;border-bottom:1px solid var(--riga);padding:8px 0}.evento small{display:block;color:var(--grigio)}
+.minori{display:grid;gap:10px;margin-top:32px}.collab details{margin-top:28px}.collab summary{font-weight:600;color:var(--blu);padding:12px 0;text-decoration:underline}
+dialog{border:0;border-radius:16px;padding:18px;width:min(480px,calc(100vw - 24px));max-height:88vh;color:var(--ink)}dialog::backdrop{background:rgba(10,18,40,.6)}dialog button{margin-top:10px}
+.nomi{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nomi button{margin:0;text-align:left;font-size:15px;padding:4px 10px}.nomi b{color:var(--grigio);display:inline-block;min-width:22px}
+.collab .spunta{display:flex;align-items:center;gap:10px;min-height:44px}.spunta input{width:24px;min-height:24px}
