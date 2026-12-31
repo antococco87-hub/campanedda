@@ -1,0 +1,28 @@
+{
+ "name": "ASD Campanedda",
+ "short_name": "Campanedda",
+ "lang": "it",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#182c62",
+ "theme_color": "#182c62",
+ "icons": [
+  {
+   "src": "icone/tonda-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icone/tonda-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icone/piena-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

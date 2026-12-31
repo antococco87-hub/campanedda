@@ -1,0 +1,45 @@
+:root{--blu:#182c62;--blu2:#2b4f9e;--rosso:#c8202c;--ink:#16203a;--grigio:#56607a;--riga:#dde2ee;--noi:#fdeced}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.largo{max-width:920px;margin:0 auto;padding-inline:16px}
+header{background:var(--blu);color:#fff;border-bottom:4px solid var(--rosso)}
+.testa{display:flex;align-items:center;gap:14px;padding-block:16px 12px}
+h1{font-size:26px;line-height:1.1;margin:0;font-weight:800}
+.testa p{margin:4px 0 0;font-size:15px;color:#cdd7f0}
+nav .largo{display:flex;overflow-x:auto;scrollbar-width:none;padding-inline:8px}
+nav a{flex:none;color:#cdd7f0;text-decoration:none;font-weight:600;padding:11px 10px 9px;min-height:44px;border-bottom:4px solid transparent}
+nav a[aria-current]{color:#fff;border-color:#fff}
+nav a:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #7fa2f0;outline-offset:-3px}
+main{padding-block:22px 12px;min-height:60vh}
+h2{font-size:22px;line-height:1.2;margin:30px 0 10px;color:var(--blu)}h2:first-child{margin-top:0}
+.vuoto{color:var(--grigio)}
+.gara{background:var(--blu);color:#fff;border-radius:14px;padding:18px}
+.gara+.gara{background:#eef2fb;color:var(--ink);margin-top:12px}
+.gara .quando{margin:0 0 14px;font-weight:600;text-align:center}
+.sfida{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;text-align:center;font-weight:700;line-height:1.2}
+.sfida img{display:block;margin:0 auto 8px;width:64px;height:64px;background:#fff;border-radius:50%;padding:6px}
+.ris{font-size:38px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ris.poi{font-size:20px}
+.gol{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0 0;font-size:15px;font-weight:400}
+.gol div:first-child{text-align:right}
+.forma{display:flex;gap:6px;margin:0;padding:0;list-style:none}
+.forma li{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:#6b7690}.forma .V{background:#12804a}.forma .P{background:var(--rosso)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:14px;color:var(--grigio);font-weight:600;text-align:right;padding:6px 5px;border-bottom:2px solid var(--blu)}
+td{padding:8px 5px;border-bottom:1px solid var(--riga);text-align:right}
+th.n,td.n{text-align:left}td.n span{display:flex;align-items:center;gap:8px}td img{width:24px;height:24px;flex:none;object-fit:contain}
+td.p{font-weight:800}tr.noi td{background:var(--noi);font-weight:700}
+.nota{font-size:14px;color:var(--grigio)}
+.riga{display:grid;grid-template-columns:minmax(0,1fr) 62px minmax(0,1fr);gap:8px;align-items:center;padding:10px 6px;line-height:1.25}
+.riga>:first-child{text-align:right}.riga b{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+.giorno{border-bottom:1px solid var(--riga)}.giorno.noi{background:var(--noi);font-weight:700}
+summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+summary .riga b{text-decoration:underline;text-decoration-color:#9fb0d8;text-underline-offset:4px}
+details .gol{margin:0;padding:0 6px 12px;font-weight:400}
+.data{font-size:13px;color:var(--grigio);font-weight:400;display:block}
+.scelta{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+select,button{font:inherit;font-weight:600;min-height:44px;border:1px solid #b9c3dc;border-radius:10px;background:#fff;color:var(--blu);padding:0 12px}select{flex:1}button{min-width:48px}button:disabled{opacity:.35}
+.coppia{border-bottom:1px solid var(--riga);padding:8px 6px}.coppia.noi{background:var(--noi)}
+.coppia div{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,28px);gap:6px;text-align:center;font-variant-numeric:tabular-nums}.coppia div>:first-child{text-align:left}.coppia .w{font-weight:800}
+footer{padding-block:14px 32px;font-size:14px;color:var(--grigio)}
+@media(max-width:560px){th,td{padding-inline:3px;font-size:15px}th{font-size:13px}.m{display:none}h1{font-size:23px}.sfida{font-size:15px}td.n span{gap:6px}}
