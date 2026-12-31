@@ -53,3 +53,4 @@ footer{padding-block:14px 32px;font-size:14px;color:var(--grigio)}
 dialog{border:0;border-radius:16px;padding:18px;width:min(480px,calc(100vw - 24px));max-height:88vh;color:var(--ink)}dialog::backdrop{background:rgba(10,18,40,.6)}dialog button{margin-top:10px}
 .nomi{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nomi button{margin:0;text-align:left;font-size:15px;padding:4px 10px}.nomi b{color:var(--grigio);display:inline-block;min-width:22px}
 .collab .spunta{display:flex;align-items:center;gap:10px;min-height:44px}.spunta input{width:24px;min-height:24px}
+.tasto{display:inline-flex;align-items:center;min-height:48px;padding:0 18px;border:1px solid #b9c3dc;border-radius:10px;color:var(--blu);font-size:16px;font-weight:700;text-decoration:none}.tasto:focus-visible{outline:3px solid #7fa2f0}
