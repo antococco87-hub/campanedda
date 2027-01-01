@@ -3,74 +3,165 @@
 // Dati: foglio Google aggiornato dal gestionale. Se non risponde si usa dati.json.
 const $ = s => document.querySelector(s);
 const e = x => String(x ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let D = null, V = null, giorno = null;
+let D = null, V = null, giorno = null, tipoCl = "tot", tipoCal = "giornata", filtro = "";
+const pila = [];
 
 const oggi = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const data = (q, lunga) => /^\d{4}-\d\d-\d\d$/.test(q) ? new Date(q + "T12:00:00").toLocaleDateString("it-IT", lunga ? {weekday:"long", day:"numeric", month:"long"} : {weekday:"short", day:"numeric", month:"short"}) : "";
 const nome = k => D.squadre[k] || k;
 const stemma = (k, z) => /^[A-Z]{3}$/.test(k) ? `<img src="stemmi/${k}.png" alt="" width="${z}" height="${z}" loading="lazy" onerror="this.remove()">` : "";
-const reti = (m, l) => {
+const senza = n => !n || n === "Non indicato" || n === "Avversario" || n === "Campanedda";
+const urlG = (k, n) => `#giocatore/${k}/${encodeURIComponent(n)}`;
+const gioc = (k, n) => k && !senza(n) ? `<a href="${e(urlG(k, n))}">${e(n)}</a>` : e(n);
+const club = (k, n) => D.squadre[k] ? `<a href="#club/${k}">${e(n || nome(k))}</a>` : e(n);
+// "liscio": senza collegamenti, per le schede che sono già tutte un collegamento.
+const reti = (m, l, k, liscio) => {
   const c = new Map();
-  m.filter(x => x[0] === l).forEach(x => { const k = e(x[1]) + (x[2] === "r" ? " (rig.)" : x[2] === "a" ? " (aut.)" : ""); c.set(k, (c.get(k) || 0) + 1); });
-  return [...c].map(([k, n]) => k + (n > 1 ? " ×" + n : "")).join("<br>");
+  m.filter(x => x[0] === l).forEach(x => { const t = (liscio || x[2] === "a" ? e(x[1]) : gioc(k, x[1])) + (x[2] === "r" ? " (rig.)" : x[2] === "a" ? " (aut.)" : ""); c.set(t, (c.get(t) || 0) + 1); });
+  return [...c].map(([t, n]) => t + (n > 1 ? " ×" + n : "")).join("<br>");
 };
-const gol = m => m && m.length ? `<div class="gol"><div>${reti(m, "h")}</div><div>${reti(m, "a")}</div></div>` : "";
+const gol = (g, liscio) => g.m && g.m.length ? `<div class="gol"><div>${reti(g.m, "h", g.h, liscio)}</div><div>${reti(g.m, "a", g.a, liscio)}</div></div>` : "";
 const noi = g => g.h === "CAM" || g.a === "CAM";
-const nostre = () => D.giornate.flatMap(G => G.g.filter(noi).map(g => ({...g, id: "C" + G.d, titolo: `${G.d}ª giornata`, nh: nome(g.h), na: nome(g.a)})))
-  .concat(D.coppa.flatMap(T => T.g.flatMap(c => (c.noi || []).map(x => {
-    const k = Object.keys(D.squadre).find(k => D.squadre[k] === x.s) || "";
-    return {h: x.c ? "CAM" : k, a: x.c ? k : "CAM", nh: x.c ? nome("CAM") : x.s, na: x.c ? x.s : nome("CAM"), q: x.q, o: "", r: x.r, m: x.m, titolo: `Coppa, ${T.n.toLowerCase()}${x.l ? " " + x.l.toLowerCase() : ""}`};
-  })))).sort((a, b) => a.q < b.q ? -1 : a.q > b.q ? 1 : 0);
-const scheda = g => `<section class="gara"><p class="quando">${e(g.titolo)}, ${data(g.q, true)}${!g.r && g.o ? " alle " + e(g.o) : ""}</p>
-  <div class="sfida"><div>${stemma(g.h, 64)}${e(g.nh)}</div><div class="ris${g.r ? "" : " poi"}">${g.r ? e(g.r) : "contro"}</div><div>${stemma(g.a, 64)}${e(g.na)}</div></div>${g.r ? gol(g.m) : ""}${g.t ? '<p class="quando">A tavolino</p>' : ""}</section>`;
-const tabella = (righe, pos) => `<table><thead><tr><th></th><th class="n">Squadra</th><th>Pt</th><th>G</th><th>V</th><th>N</th><th>P</th><th class="m">Fatti</th><th class="m">Subiti</th><th>Diff.</th></tr></thead><tbody>${righe.map(([i, r]) => `<tr class="${r[0] === "CAM" ? "noi" : ""}"><td>${i}</td><td class="n"><span>${stemma(r[0], 24)}${e(nome(r[0]))}</span></td><td class="p">${+r[1]}</td>${[2,3,4,5].map(j => `<td>${+r[j]}</td>`).join("")}<td class="m">${+r[6]}</td><td class="m">${+r[7]}</td><td>${r[6] - r[7] > 0 ? "+" : ""}${r[6] - r[7]}</td></tr>`).join("")}</tbody></table>`;
+const campionato = () => D.giornate.flatMap(G => G.g.map(g => ({...g, id: "C" + G.d, d: G.d, u: `#partita/${G.d}-${g.h}`, titolo: `${G.d}ª giornata`, nh: nome(g.h), na: nome(g.a)})));
+const coppaNostra = () => D.coppa.flatMap((T, i) => T.g.flatMap((c, j) => (c.noi || []).map((x, y) => {
+  const k = Object.keys(D.squadre).find(k => D.squadre[k] === x.s) || "";
+  return {id: "K" + i + j + y, u: `#partita/K-${i}-${j}-${y}`, h: x.c ? "CAM" : k, a: x.c ? k : "CAM", nh: x.c ? nome("CAM") : x.s, na: x.c ? x.s : nome("CAM"), q: x.q, o: "", r: x.r, m: x.m, coppa: 1, titolo: `Coppa, ${T.n.toLowerCase()}${x.l ? " " + x.l.toLowerCase() : ""}`};
+})));
+const perData = (a, b) => a.q < b.q ? -1 : a.q > b.q ? 1 : 0;
+const nostre = () => campionato().filter(noi).concat(coppaNostra()).sort(perData);
+const numeri = r => r.split("-").map(Number);
+const esito = (g, k) => { const [x, y] = numeri(g.r), d = g.h === k ? x - y : y - x; return d > 0 ? "V" : d < 0 ? "P" : "N"; };
+const PAROLA = {V: "Vittoria", N: "Pareggio", P: "Sconfitta"};
+const pallini = (L, k) => `<ul class="forma">${L.map(g => `<li><a class="${esito(g, k)}" href="${g.u}" title="${e(g.nh)}-${e(g.na)} ${e(g.r)}" aria-label="${PAROLA[esito(g, k)]}: ${e(g.nh)}-${e(g.na)} ${e(g.r)}">${esito(g, k)}</a></li>`).join("")}</ul>`;
+const inCorso = g => V && V.f !== "F" && !g.r && (g.id === V.id || V.q === g.q && noi(g));
+const scheda = g => `<a class="gara" href="${g.u}"><p class="quando">${e(g.titolo)}, ${data(g.q, true)}${!g.r && g.o ? " alle " + e(g.o) : ""}</p>
+  <div class="sfida"><div>${stemma(g.h, 64)}${e(g.nh)}</div><div class="ris${g.r ? "" : " poi"}">${g.r ? e(g.r) : "contro"}</div><div>${stemma(g.a, 64)}${e(g.na)}</div></div>${g.r ? gol(g, true) : ""}${g.t ? '<p class="quando">A tavolino</p>' : ""}<span class="apri">Apri la partita</span></a>`;
+const punti = g => { const c = k => V.m.filter(y => y[0] === k).length; return `${c("h")}-${c("a")}`; };
+const riga = (g, sotto) => `<a class="giorno riga${noi(g) ? " noi" : ""}" href="${g.u}"><span>${e(g.nh)}</span><b class="${inCorso(g) ? "ora-viva" : g.r ? "" : "ora"}">${inCorso(g) ? punti(g) : g.r ? e(g.r) : e(g.o) || "-"}</b><span>${e(g.na)}</span>${sotto ? `<small>${sotto}</small>` : ""}</a>`;
+const scelte = (nomeS, L, v) => `<div class="scelte" role="group">${L.map(([k, t]) => `<button data-${nomeS}="${k}" aria-pressed="${k === v}">${t}</button>`).join("")}</div>`;
+const tessere = L => `<dl class="tessere">${L.filter(Boolean).map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
+const ZONE = {promo: "Promozione diretta", playoff: "Spareggi promozione", playout: "Spareggi salvezza", rel: "Retrocessione"};
+const tabella = (righe, zone) => `<table><thead><tr><th></th><th class="n">Squadra</th><th>Pt</th><th>G</th><th>V</th><th>N</th><th>P</th><th class="m">Fatti</th><th class="m">Subiti</th><th>Diff.</th></tr></thead><tbody>${righe.map(([i, r]) => `<tr class="${r[0] === "CAM" ? "noi" : ""}"><td class="${zone && ZONE[zone[i - 1]] ? "z " + zone[i - 1] : ""}">${i}</td><td class="n"><a href="#club/${r[0]}">${stemma(r[0], 24)}${e(nome(r[0]))}</a></td><td class="p">${+r[1]}</td>${[2,3,4,5].map(j => `<td>${+r[j]}</td>`).join("")}<td class="m">${+r[6]}</td><td class="m">${+r[7]}</td><td>${r[6] - r[7] > 0 ? "+" : ""}${r[6] - r[7]}</td></tr>`).join("")}</tbody></table>`;
+// Classifica calcolata da una lista di partite (casa, trasferta, ultime 5).
+function conta(scelta) {
+  const P = campionato().filter(g => g.r);
+  return Object.keys(D.squadre).filter(k => D.classifica.some(r => r[0] === k)).map(k => {
+    const r = [k, 0, 0, 0, 0, 0, 0, 0];
+    scelta(P.filter(g => g.h === k || g.a === k), k).forEach(g => { const [x, y] = numeri(g.r), c = g.h === k, s = esito(g, k); r[2]++; r[6] += c ? x : y; r[7] += c ? y : x; r[s === "V" ? 3 : s === "N" ? 4 : 5]++; r[1] += s === "V" ? 3 : s === "N" ? 1 : 0; });
+    return r;
+  }).sort((a, b) => b[1] - a[1] || (b[6] - b[7]) - (a[6] - a[7]) || b[6] - a[6] || nome(a[0]).localeCompare(nome(b[0]))).map((r, i) => [i + 1, r]);
+}
+const posto = k => D.classifica.findIndex(r => r[0] === k) + 1;
+const giocate = k => campionato().filter(g => g.r && (g.h === k || g.a === k)).sort(perData);
+const indietro = '<button class="indietro" data-indietro>← Indietro</button>';
+const assente = `${indietro}<p class="vuoto">Questa pagina non c'è più. Torna alla <a href="#home">Home</a>.</p>`;
+// Gol di un giocatore, partita per partita (gli autogol non contano).
+const golDi = (k, n) => campionato().concat(coppaNostra()).filter(g => g.r && g.m).map(g => ({g, L: g.m.filter(x => g[x[0]] === k && x[1] === n && x[2] !== "a")})).filter(x => x.L.length).sort((a, b) => perData(b.g, a.g));
+function confronto(g) {
+  const R = k => D.classifica.find(r => r[0] === k), A = R(g.h), B = R(g.a);
+  if (!A || !B) return "";
+  const riga = (t, x, y, meglio) => `<tr><td class="${meglio * (x - y) > 0 ? "p" : ""}">${x}</td><th>${t}</th><td class="${meglio * (y - x) > 0 ? "p" : ""}">${y}</td></tr>`;
+  const cinque = k => giocate(k).filter(x => x.u !== g.u && (!g.r || x.q < g.q)).slice(-5);
+  return `<h2>Le due squadre oggi</h2><table class="confronto"><thead><tr><td>${club(g.h)}</td><th></th><td>${club(g.a)}</td></tr></thead><tbody>${riga("Posizione", posto(g.h), posto(g.a), -1)}${riga("Punti", +A[1], +B[1], 1)}${riga("Vittorie", +A[3], +B[3], 1)}${riga("Gol fatti", +A[6], +B[6], 1)}${riga("Gol subiti", +A[7], +B[7], -1)}</tbody></table>
+    <h2>${g.r ? "Come ci arrivavano" : "Come ci arrivano"}</h2>${[g.h, g.a].map(k => { const L = cinque(k); return `<div class="arrivo"><span>${e(nome(k))}</span>${L.length ? pallini(L, k) : '<span class="nota">Nessuna partita prima</span>'}</div>`; }).join("")}`;
+}
 
 const pagine = {
   home() {
     const N = nostre(), fatte = N.filter(g => g.r), ultima = fatte[fatte.length - 1], altra = g => !g.r && !(V && (g.id === V.id || g.q === V.q)), pross = N.find(g => altra(g) && g.q >= oggi()) || N.find(altra);
-    const forma = fatte.slice(-5).map(g => { const [x, y] = g.r.split("-").map(Number), d = g.h === "CAM" ? x - y : y - x; return d > 0 ? "V" : d < 0 ? "P" : "N"; });
     const cl = D.classifica.map((r, i) => [i + 1, r]), p = cl.findIndex(x => x[1][0] === "CAM"), da = Math.max(0, Math.min(p - 2, cl.length - 5));
-    return `${V ? schedaViva(V) : ""}<h2>${pross ? "Prossima partita" : "Ultima partita"}</h2>${pross ? scheda(pross) : scheda(ultima)}
-      ${pross && ultima ? `<h2>Ultimo risultato</h2><div>${scheda(ultima)}</div>` : ""}
-      ${forma.length ? `<h2>Ultime ${forma.length} partite</h2><ul class="forma">${forma.map(f => `<li class="${f}" title="${{V:"Vittoria",N:"Pareggio",P:"Sconfitta"}[f]}">${f}</li>`).join("")}</ul>` : ""}
-      ${p >= 0 ? `<h2>${p + 1}° posto in classifica</h2>${tabella(cl.slice(da, da + 5))}` : ""}`;
+    const B = D.rosa.filter(x => +x[4] > 0 && x[1] !== "Portiere").sort((a, b) => b[4] - a[4]).slice(0, 3);
+    return `${V ? schedaViva(V) : ""}${pross ? `<h2>Prossima partita</h2>${scheda(pross)}` : ""}
+      ${ultima ? `<h2>Ultimo risultato</h2>${scheda(ultima)}` : ""}
+      ${fatte.length ? `<h2>Ultime partite</h2>${pallini(fatte.slice(-5), "CAM")}<p class="nota">Tocca un pallino per aprire la partita.</p>` : ""}
+      ${p >= 0 ? `<h2>${p + 1}° posto in classifica</h2>${tabella(cl.slice(da, da + 5), D.zone)}<p><a href="#classifica">Tutta la classifica</a></p>` : ""}
+      ${B.length ? `<h2>I nostri marcatori</h2><div class="rosa">${B.map(carta).join("")}</div><p><a href="#squadra">Tutta la squadra</a></p>` : ""}`;
   },
   calendario() {
-    const G = D.giornate, giocate = G.filter(x => x.g.some(g => g.r));
-    if (giorno === null || !G.some(x => x.d === giorno)) giorno = giocate.length ? giocate[giocate.length - 1].d : G[0].d;
-    const i = G.findIndex(x => x.d === giorno), g = G[i];
-    return `<div class="scelta"><button data-g="${i - 1}" ${i ? "" : "disabled"} aria-label="Giornata precedente">‹</button><select id="giornata" aria-label="Giornata">${G.map(x => `<option value="${+x.d}" ${x.d === giorno ? "selected" : ""}>${+x.d}ª giornata</option>`).join("")}</select><button data-g="${i + 1}" ${i < G.length - 1 ? "" : "disabled"} aria-label="Giornata successiva">›</button></div><p class="nota">${g.g.every(m => m.r) ? "Giocata" : "Si gioca"} ${[...new Set(g.g.map(m => m.q))].sort().map(q => data(q, true)).filter(Boolean).join(" e ")}</p>
-      ${g.g.map(m => { const riga = `<div class="riga"><span>${e(nome(m.h))}</span><b>${m.r ? e(m.r) : e(m.o)}</b><span>${e(nome(m.a))}</span></div>`, c = `giorno${noi(m) ? " noi" : ""}`;
-        return m.m && m.m.length ? `<details class="${c}" ${noi(m) ? "open" : ""}><summary>${riga}</summary>${gol(m.m)}</details>` : `<div class="${c}">${riga}${m.t ? '<p class="nota" style="text-align:center;margin:0 0 8px">A tavolino</p>' : ""}</div>`; }).join("")}
-      ${g.g.some(m => m.m && m.m.length) ? '<p class="nota">Tocca un risultato sottolineato per vedere i marcatori.</p>' : ""}`;
+    const sc = scelte("cal", [["giornata", "Per giornata"], ["noi", "Solo Campanedda"]], tipoCal);
+    if (tipoCal === "noi") return sc + nostre().map(g => riga(g, `${e(g.titolo)}, ${data(g.q)}`)).join("");
+    const G = D.giornate, fatte = G.filter(x => x.g.some(g => g.r));
+    if (giorno === null || !G.some(x => x.d === giorno)) giorno = fatte.length ? fatte[fatte.length - 1].d : G[0].d;
+    const i = G.findIndex(x => x.d === giorno), L = campionato().filter(g => g.d === giorno);
+    return `${sc}<div class="scelta"><button data-g="${i - 1}" ${i ? "" : "disabled"} aria-label="Giornata precedente">‹</button><select id="giornata" aria-label="Giornata">${G.map(x => `<option value="${+x.d}" ${x.d === giorno ? "selected" : ""}>${+x.d}ª giornata</option>`).join("")}</select><button data-g="${i + 1}" ${i < G.length - 1 ? "" : "disabled"} aria-label="Giornata successiva">›</button></div>
+      <p class="nota">${L.every(m => m.r) ? "Giocata" : "Si gioca"} ${[...new Set(L.map(m => m.q))].sort().map(q => data(q, true)).filter(Boolean).join(" e ")}. Tocca una partita per aprirla.</p>${L.map(g => riga(g)).join("")}`;
   },
   classifica() {
-    const pen = Object.entries(D.penal || {}).filter(([, n]) => +n);
-    return `<h2>Classifica</h2>${tabella(D.classifica.map((r, i) => [i + 1, r]))}${pen.length ? `<p class="nota">${pen.map(([k, n]) => `${e(nome(k))}: ${+n} ${Math.abs(n) === 1 ? "punto" : "punti"} di ${n < 0 ? "penalizzazione" : "aggiunta"}`).join(". ")}.</p>` : ""}`;
+    const pen = Object.entries(D.penal || {}).filter(([, n]) => +n), tot = tipoCl === "tot";
+    const righe = tot ? D.classifica.map((r, i) => [i + 1, r]) : conta((L, k) => tipoCl === "casa" ? L.filter(g => g.h === k) : tipoCl === "fuori" ? L.filter(g => g.a === k) : L.sort(perData).slice(-5));
+    const Z = tot && D.zone ? Object.keys(ZONE).filter(z => D.zone.includes(z)) : [];
+    return `${scelte("cl", [["tot", "Totale"], ["casa", "In casa"], ["fuori", "Fuori"], ["cinque", "Ultime 5"]], tipoCl)}${tabella(righe, tot && D.zone)}
+      ${Z.length ? `<ul class="legenda">${Z.map(z => `<li class="${z}">${ZONE[z]}</li>`).join("")}</ul>` : ""}<p class="nota">Tocca una squadra per vedere il suo cammino.${tot ? "" : " Questa classifica conta solo le partite scelte, senza penalizzazioni."}</p>
+      ${tot && pen.length ? `<p class="nota">${pen.map(([k, n]) => `${e(nome(k))}: ${Math.abs(n)} ${Math.abs(n) === 1 ? "punto" : "punti"} di ${n < 0 ? "penalizzazione" : "aggiunta"}`).join(". ")}.</p>` : ""}`;
   },
   marcatori() {
+    const sq = [...new Set(D.marcatori.map(r => r[1]))].sort((a, b) => a.localeCompare(b)), cod = n => Object.keys(D.squadre).find(k => D.squadre[k] === n) || "";
+    if (filtro && !sq.includes(filtro)) filtro = "";
     let pos = 0, prima = null;
-    return `<h2>Marcatori del campionato</h2><table><thead><tr><th></th><th class="n">Giocatore</th><th class="n">Squadra</th><th>Gol</th><th>Rig.</th></tr></thead><tbody>${D.marcatori.map((r, i) => { if (r[2] !== prima) { pos = i + 1; prima = r[2]; } return `<tr class="${r[1] === nome("CAM") ? "noi" : ""}"><td>${pos}</td><td class="n">${e(r[0])}</td><td class="n">${e(r[1])}</td><td class="p">${+r[2]}</td><td>${+r[3] || ""}</td></tr>`; }).join("")}</tbody></table>`;
+    const R = D.marcatori.map((r, i) => { if (r[2] !== prima) { pos = i + 1; prima = r[2]; } return [pos, r]; }).filter(x => !filtro || x[1][1] === filtro);
+    return `<h2>Marcatori del campionato</h2><div class="scelta"><select id="filtro" aria-label="Squadra"><option value="">Tutte le squadre</option>${sq.map(n => `<option ${n === filtro ? "selected" : ""}>${e(n)}</option>`).join("")}</select></div>
+      <table><thead><tr><th></th><th class="n">Giocatore</th><th class="n">Squadra</th><th>Gol</th><th>Rig.</th></tr></thead><tbody>${R.map(([p, r]) => `<tr class="${r[1] === nome("CAM") ? "noi" : ""}"><td>${p}</td><td class="n">${gioc(cod(r[1]), r[0])}</td><td class="n">${club(cod(r[1]), r[1])}</td><td class="p">${+r[2]}</td><td>${+r[3] || ""}</td></tr>`).join("")}</tbody></table>`;
   },
   coppa() {
     if (!D.coppa.length) return `<p class="vuoto">La coppa non è ancora iniziata.</p>`;
-    return D.coppa.slice().reverse().map(T => `<h2>${e(T.n)}</h2>${T.g.map(c => { const s = (x, i) => x ? e(x.split("-")[i]) : "";
-      const riga = (n, i) => `<div class="${c.w === i ? "w" : ""}"><span>${e(n)}</span><span>${s(c.an, i)}</span><span>${s(c.ri, 1 - i)}</span><span>${c.dc ? "(" + s(c.dc, i) + ")" : ""}</span></div>`;
-      return `<div class="coppia${c.noi ? " noi" : ""}">${riga(c.a, 0)}${riga(c.b, 1)}</div>`; }).join("")}`).join("") + `<p class="nota">In colonna: andata, ritorno e, tra parentesi, i rigori. In grassetto chi passa il turno.</p>`;
+    return D.coppa.map((T, i) => ({T, i})).reverse().map(({T, i}) => `<h2>${e(T.n)}</h2>${T.g.map((c, j) => { const s = (x, n) => x ? e(x.split("-")[n]) : "";
+      const r = (n, l) => `<div class="${c.w === l ? "w" : ""}"><span>${e(n)}</span><span>${s(c.an, l)}</span><span>${s(c.ri, 1 - l)}</span><span>${c.dc ? "(" + s(c.dc, l) + ")" : ""}</span></div>`;
+      return `<div class="coppia${c.noi ? " noi" : ""}">${r(c.a, 0)}${r(c.b, 1)}${(c.noi || []).length ? `<p class="due-link">${c.noi.map((x, y) => `<a href="#partita/K-${i}-${j}-${y}">Apri ${e((x.l || "la partita").toLowerCase())}</a>`).join("")}</p>` : ""}</div>`; }).join("")}`).join("") + `<p class="nota">In colonna: andata, ritorno e, tra parentesi, i rigori. In grassetto chi passa il turno.</p>`;
   },
   squadra() {
     const R = [["Portiere","Portieri"],["Difensore","Difensori"],["Centrocampista","Centrocampisti"],["Attaccante","Attaccanti"]];
-    return R.map(([r, t]) => { const L = D.rosa.filter(p => p[1] === r).sort((a, b) => (+a[2] || 99) - (+b[2] || 99)); return L.length ? `<h2>${t}</h2><table><thead><tr><th style="width:44px">N.</th><th class="n">Giocatore</th><th>Presenze</th><th style="width:52px">Gol</th><th style="width:58px">Assist</th></tr></thead><tbody>${L.map(p => `<tr><td>${e(p[2])}</td><td class="n">${e(p[0])}</td><td>${+p[3]}</td><td>${r === "Portiere" ? "" : +p[4]}</td><td>${+p[5]}</td></tr>`).join("")}</tbody></table>` : ""; }).join("") + `<p class="nota">Campionato e coppa.</p>`;
+    return `<p class="nota">Tocca un giocatore per la sua scheda. <a href="#club/CAM">Il cammino della squadra</a></p>` + R.map(([r, t]) => { const L = D.rosa.filter(p => p[1] === r).sort((a, b) => (+a[2] || 99) - (+b[2] || 99)); return L.length ? `<h2>${t}</h2><div class="rosa">${L.map(carta).join("")}</div>` : ""; }).join("") + `<p class="nota">Presenze e gol di campionato e coppa.</p>`;
+  },
+  partita(id) {
+    const g = campionato().concat(coppaNostra()).find(x => x.u === "#partita/" + id);
+    if (!g) return assente;
+    const viva = inCorso(g) || V && V.id === g.id && !g.r, altre = g.coppa ? coppaNostra().filter(x => x.u !== g.u && x.u.startsWith(g.u.replace(/\d+$/, ""))) : campionato().filter(x => x.u !== g.u && (x.h === g.a && x.a === g.h));
+    return `${indietro}${viva ? schedaViva(V) : `<section class="gara grande"><p class="quando">${e(g.titolo)}<br>${data(g.q, true)}${g.o ? " alle " + e(g.o) : ""}</p><div class="sfida"><div>${stemma(g.h, 84)}${club(g.h, g.nh)}</div><div class="ris${g.r ? "" : " poi"}">${g.r ? e(g.r) : "contro"}</div><div>${stemma(g.a, 84)}${club(g.a, g.na)}</div></div>${g.t ? '<p class="quando">Risultato a tavolino</p>' : ""}</section>`}
+      ${g.r && !g.t ? `<h2>Marcatori</h2>${g.m && g.m.length ? gol(g).replace('class="gol"', 'class="gol grandi"') : `<p class="vuoto">${g.r === "0-0" ? "Nessun gol." : "Marcatori non ancora inseriti."}</p>`}` : ""}
+      ${g.coppa ? "" : confronto(g)}
+      ${altre.length ? `<h2>${g.coppa ? "L'altra partita" : altre[0].q < g.q ? "All'andata" : "Al ritorno"}</h2>${altre.map(x => riga(x, `${e(x.titolo)}, ${data(x.q)}`)).join("")}` : ""}
+      ${g.coppa ? "" : `<p class="spazio"><button data-vai="${g.d}">Tutta la ${g.d}ª giornata</button></p>`}`;
+  },
+  club(k) {
+    const r = D.classifica.find(x => x[0] === k);
+    if (!r) return assente;
+    const P = giocate(k), tutte = campionato().filter(g => g.h === k || g.a === k).sort(perData), pross = tutte.find(g => !g.r && g.q >= oggi()) || tutte.find(g => !g.r);
+    const parte = L => { const c = {V: 0, N: 0, P: 0}; L.forEach(g => c[esito(g, k)]++); return `${c.V} vinte, ${c.N} pari, ${c.P} perse`; };
+    const gm = new Map(); P.forEach(g => (g.m || []).forEach(x => { if (g[x[0]] === k && x[2] !== "a" && !senza(x[1])) gm.set(x[1], (gm.get(x[1]) || 0) + 1); }));
+    const B = [...gm].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), noG = P.filter(g => numeri(g.r)[g.h === k ? 1 : 0] === 0).length;
+    return `${indietro}<div class="capo">${stemma(k, 84)}<div><h2>${e(nome(k))}</h2><p>${posto(k)}° posto, ${+r[1]} punti</p></div></div>
+      ${tessere([["Giocate", +r[2]], ["Gol fatti", +r[6]], ["Gol subiti", +r[7]], ["Partite senza subire gol", noG]])}
+      <table class="parti"><tbody><tr><th>In casa</th><td>${parte(P.filter(g => g.h === k))}</td></tr><tr><th>Fuori</th><td>${parte(P.filter(g => g.a === k))}</td></tr></tbody></table>
+      ${P.length ? `<h2>Il cammino</h2>${pallini(P, k)}<p class="nota">Dalla prima all'ultima giocata. Tocca un pallino per aprire la partita.</p>` : ""}
+      ${pross ? `<h2>Prossima partita</h2>${riga(pross, `${e(pross.titolo)}, ${data(pross.q)}`)}` : ""}
+      ${k === "CAM" ? '<p class="spazio"><a class="tasto" href="#squadra">Tutti i giocatori</a></p>' : ""}
+      ${B.length ? `<h2>Chi ha segnato</h2><table><tbody>${B.map(([n, c]) => `<tr><td class="n">${gioc(k, n)}</td><td class="p">${c}</td></tr>`).join("")}</tbody></table><p class="nota">Gol in campionato.</p>` : ""}
+      ${P.length ? `<h2>Tutti i risultati</h2>${P.slice().reverse().map(g => riga(g, `${g.d}ª giornata, ${data(g.q)}`)).join("")}` : ""}`;
+  },
+  giocatore(k, n) {
+    const p = k === "CAM" && D.rosa.find(x => x[0] === n), m = D.marcatori.find(x => x[0] === n && x[1] === nome(k)), L = golDi(k, n);
+    if (!p && !m && !L.length || !D.squadre[k]) return assente;
+    const pos = m ? D.marcatori.findIndex(x => x[2] === m[2]) + 1 : 0, por = p && p[1] === "Portiere", x = p && p[6];
+    const camp = L.filter(y => !y.g.coppa).reduce((s, y) => s + y.L.length, 0), media = p && +p[3] ? (p[4] / p[3]).toLocaleString("it-IT", {maximumFractionDigits: 2}) : "";
+    const una = (c, g) => `${c} ${c === 1 ? "gol" : "gol"}${g.filter(y => y[2] === "r").length ? ` (${g.filter(y => y[2] === "r").length} su rigore)` : ""}`;
+    return `${indietro}<div class="capo">${p && p[2] ? `<span class="maglia">${e(p[2])}</span>` : stemma(k, 84)}<div><h2>${e(n)}</h2><p>${p ? e(p[1]) + ", " : ""}${club(k)}</p></div></div>
+      ${p ? tessere([["Presenze", +p[3]], x && ["Da titolare", +x[6]], !por && ["Gol", +p[4]], ["Assist", +p[5]], !por && +p[4] && ["Gol a partita", media], por && x && ["Partite senza subire gol", +x[7]]]) : tessere([["Gol in campionato", m ? +m[2] : camp], m && ["Su rigore", +m[3]], pos && ["Posto tra i marcatori", pos + "°"]])}
+      ${x ? `<table class="divisa"><thead><tr><th class="n"></th><th>Presenze</th>${por ? "" : "<th>Gol</th>"}<th>Assist</th></tr></thead><tbody><tr><td class="n">Campionato</td><td>${+x[0]}</td>${por ? "" : `<td>${+x[1]}</td>`}<td>${+x[2]}</td></tr><tr><td class="n">Coppa</td><td>${+x[3]}</td>${por ? "" : `<td>${+x[4]}</td>`}<td>${+x[5]}</td></tr></tbody></table>` : ""}
+      ${p && pos ? `<p>${pos}° tra i marcatori del campionato con ${+m[2]} gol.</p>` : ""}
+      ${L.length ? `<h2>Partite in cui ha segnato</h2>${L.map(y => riga(y.g, `${una(y.L.length, y.L)}, ${e(y.g.titolo.toLowerCase())}, ${data(y.g.q)}`)).join("")}` : ""}`;
   }
 };
-function mostra(su) {
+const MADRE = {partita: "calendario", club: "classifica", giocatore: "marcatori"};
+function carta(p) { return `<a class="carta" href="${e(urlG("CAM", p[0]))}"><b>${e(p[2]) || "·"}</b><span>${e(p[0])}<small>${+p[3]} ${+p[3] === 1 ? "presenza" : "presenze"}${p[1] !== "Portiere" && +p[4] ? `, ${+p[4]} gol` : ""}</small></span></a>`; }
+function mostra(su, alto) {
   if (!D) return;
-  const k = pagine[location.hash.slice(1)] ? location.hash.slice(1) : "home";
-  document.querySelectorAll("nav a").forEach(a => { if (a.hash === "#" + k) { a.setAttribute("aria-current", "page"); if (su) a.scrollIntoView({block:"nearest", inline:"center"}); } else a.removeAttribute("aria-current"); });
-  $("#pagina").innerHTML = pagine[k]();
+  const parti = location.hash.slice(1).split("/").map(x => { try { return decodeURIComponent(x); } catch { return ""; } }), k = Object.hasOwn(pagine, parti[0]) ? parti[0] : "home";
+  const voce = k === "giocatore" && parti[1] === "CAM" ? "squadra" : MADRE[k] || k;
+  document.querySelectorAll("nav a").forEach(a => { if (a.hash === "#" + voce) { a.setAttribute("aria-current", "page"); if (su) { const n = a.parentElement; n.scrollLeft = a.offsetLeft - n.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; } } else a.removeAttribute("aria-current"); });
+  $("#pagina").innerHTML = pagine[k](...parti.slice(1));
   $("#stagione").textContent = "Promozione, girone B, stagione " + D.stagione;
   $("#quando").textContent = D.quando ? "Aggiornato il " + new Date(D.quando).toLocaleString("it-IT", {day:"numeric", month:"long", hour:"2-digit", minute:"2-digit"}) : "";
-  if (su) scrollTo(0, 0);
+  if (su) scrollTo(0, alto || 0);
 }
 // Diretta: vale la più recente tra gestionale e collaboratori, finché non c'è il risultato ufficiale.
 function viva(x, v) {
@@ -83,7 +174,7 @@ function viva(x, v) {
   } finally { D = prima; }
 }
 const FASI = {1: "Primo tempo", I: "Intervallo", 2: "Secondo tempo"};
-const schedaViva = l => { const c = k => l.m.filter(y => y[0] === k).length; return `<h2>${l.f === "F" ? "Partita finita" : "Si sta giocando"}</h2><section class="gara viva"><p class="quando">${l.f === "F" ? "" : "<b>In diretta</b>"}${e(l.titolo)}${FASI[l.f] ? ", " + FASI[l.f].toLowerCase() : ""}</p><div class="sfida"><div>${stemma(l.h, 64)}${e(l.nh)}</div><div class="ris">${c("h")}-${c("a")}</div><div>${stemma(l.a, 64)}${e(l.na)}</div></div>${gol(l.m)}<p class="ora">${l.f === "F" ? "Risultato da confermare" : "Ultimo aggiornamento alle " + new Date(l.t).toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"})}</p></section>`; };
+const schedaViva = l => { const c = k => l.m.filter(y => y[0] === k).length; return `<h2>${l.f === "F" ? "Partita finita" : "Si sta giocando"}</h2><section class="gara viva"><p class="quando">${l.f === "F" ? "" : "<b>In diretta</b>"}${e(l.titolo)}${FASI[l.f] ? ", " + FASI[l.f].toLowerCase() : ""}</p><div class="sfida"><div>${stemma(l.h, 64)}${club(l.h, l.nh)}</div><div class="ris">${c("h")}-${c("a")}</div><div>${stemma(l.a, 64)}${club(l.a, l.na)}</div></div>${gol(l)}<p class="ora">${l.f === "F" ? "Risultato da confermare" : "Ultimo aggiornamento alle " + new Date(l.t).toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"})}</p></section>`; };
 function valido(x) { return x && x.v === 1 && Array.isArray(x.giornate) && x.giornate.length && Array.isArray(x.classifica) && Array.isArray(x.marcatori) && Array.isArray(x.coppa) && Array.isArray(x.rosa) && x.squadre; }
 let testo = "";
 function usa(x, v) { if (!valido(x)) return false; const t = JSON.stringify([x, v, x.live && viva(x, v) ? 1 : 0, !!viva(x, v)]); if (t === testo) return true; const prima = !D; testo = t; D = x; V = viva(x, v); try { mostra(prima); } catch (err) { console.error(err); } return true; }
@@ -92,9 +183,24 @@ async function carica() {
   if (!D) try { usa(await (await fetch("dati.json")).json(), null); } catch { }
   if (!D) $("#pagina").innerHTML = '<p class="vuoto">Non riesco a caricare i dati. Controlla la connessione e riprova.</p>';
 }
-addEventListener("hashchange", () => mostra(true));
-document.addEventListener("click", x => { const b = x.target.closest("[data-g]"); if (b && D) { giorno = D.giornate[+b.dataset.g].d; mostra(); } });
-document.addEventListener("change", x => { if (x.target.id === "giornata") { giorno = +x.target.value; mostra(); } });
+// Tornando indietro si ritrova il punto in cui si era.
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+pila.push({h: location.hash, y: 0});
+addEventListener("scroll", () => { const u = pila[pila.length - 1]; if (u.h === location.hash) u.y = scrollY; }, {passive: true});
+addEventListener("hashchange", () => {
+  if (pila.length > 1 && pila[pila.length - 2].h === location.hash) pila.pop(); else pila.push({h: location.hash, y: 0});
+  mostra(true, pila[pila.length - 1].y);
+});
+document.addEventListener("click", x => {
+  const b = x.target.closest("button"); if (!b || !D) return;
+  const d = b.dataset;
+  if ("g" in d) { giorno = D.giornate[+d.g].d; mostra(); }
+  if (d.cl) { tipoCl = d.cl; mostra(); }
+  if (d.cal) { tipoCal = d.cal; mostra(); }
+  if (d.vai) { giorno = +d.vai; tipoCal = "giornata"; location.hash = "#calendario"; }
+  if ("indietro" in d) { if (pila.length > 1) history.back(); else location.hash = "#home"; }
+});
+document.addEventListener("change", x => { if (x.target.id === "giornata") { giorno = +x.target.value; mostra(); } if (x.target.id === "filtro") { filtro = x.target.value; mostra(); } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) carica(); });
 const giro = async () => { if (!document.hidden) await carica(); setTimeout(giro, V && V.f !== "F" ? 30000 : D && nostre().some(g => !g.r && g.q === oggi()) ? 60000 : 180000); };
 giro();
