@@ -3,7 +3,7 @@
 // Dati: foglio Google aggiornato dal gestionale. Se non risponde si usa dati.json.
 const $ = s => document.querySelector(s);
 const e = x => String(x ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let D = null, V = null, giorno = null, tipoCl = "tot", tipoCal = "giornata", filtro = "";
+let D = null, V = null, giorno = null, tipoCl = "tot", tipoCal = "giornata", filtro = "", tipoRosa = "giocatori", dove = "tutto";
 const pila = [];
 
 const oggi = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
@@ -31,6 +31,9 @@ const perData = (a, b) => a.q < b.q ? -1 : a.q > b.q ? 1 : 0;
 const nostre = () => campionato().filter(noi).concat(coppaNostra()).sort(perData);
 const numeri = r => r.split("-").map(Number);
 const esito = (g, k) => { const [x, y] = numeri(g.r), d = g.h === k ? x - y : y - x; return d > 0 ? "V" : d < 0 ? "P" : "N"; };
+const tag = g => g.coppa ? '<i class="tag cop">Coppa</i>' : '<i class="tag">Campionato</i>';
+const sotto = (g, t) => `${tag(g)}${t ? t + (t.startsWith("<") ? " " : ", ") : ""}${e(g.titolo.replace(/^Coppa, /, ""))}, ${data(g.q)}`;
+const cart = (r, n) => `<span class="cart${r ? " ro" : ""}" role="img" aria-label="${r ? "rossi" : "gialli"}"></span>${n}`;
 const PAROLA = {V: "Vittoria", N: "Pareggio", P: "Sconfitta"};
 const pallini = (L, k) => `<ul class="forma">${L.map(g => `<li><a class="${esito(g, k)}" href="${g.u}" title="${e(g.nh)}-${e(g.na)} ${e(g.r)}" aria-label="${PAROLA[esito(g, k)]}: ${e(g.nh)}-${e(g.na)} ${e(g.r)}">${esito(g, k)}</a></li>`).join("")}</ul>`;
 const inCorso = g => V && V.f !== "F" && !g.r && (g.id === V.id || V.q === g.q && noi(g));
@@ -75,11 +78,11 @@ const pagine = {
       ${ultima ? `<h2>Ultimo risultato</h2>${scheda(ultima)}` : ""}
       ${fatte.length ? `<h2>Ultime partite</h2>${pallini(fatte.slice(-5), "CAM")}<p class="nota">Tocca un pallino per aprire la partita.</p>` : ""}
       ${p >= 0 ? `<h2>${p + 1}° posto in classifica</h2>${tabella(cl.slice(da, da + 5), D.zone)}<p><a href="#classifica">Tutta la classifica</a></p>` : ""}
-      ${B.length ? `<h2>I nostri marcatori</h2><div class="rosa">${B.map(carta).join("")}</div><p><a href="#squadra">Tutta la squadra</a></p>` : ""}`;
+      ${B.length ? `<h2>I nostri marcatori</h2><div class="rosa">${B.map(p => carta(p)).join("")}</div><p><a href="#squadra">Tutta la squadra</a></p>` : ""}`;
   },
   calendario() {
     const sc = scelte("cal", [["giornata", "Per giornata"], ["noi", "Solo Campanedda"]], tipoCal);
-    if (tipoCal === "noi") return sc + nostre().map(g => riga(g, `${e(g.titolo)}, ${data(g.q)}`)).join("");
+    if (tipoCal === "noi") return sc + nostre().map(g => riga(g, sotto(g))).join("");
     const G = D.giornate, fatte = G.filter(x => x.g.some(g => g.r));
     if (giorno === null || !G.some(x => x.d === giorno)) giorno = fatte.length ? fatte[fatte.length - 1].d : G[0].d;
     const i = G.findIndex(x => x.d === giorno), L = campionato().filter(g => g.d === giorno);
@@ -110,7 +113,9 @@ const pagine = {
   },
   squadra() {
     const R = [["Portiere","Portieri"],["Difensore","Difensori"],["Centrocampista","Centrocampisti"],["Attaccante","Attaccanti"]];
-    return `<p class="nota">Tocca un giocatore per la sua scheda. <a href="#club/CAM">Il cammino della squadra</a></p>` + R.map(([r, t]) => { const L = D.rosa.filter(p => p[1] === r).sort((a, b) => (+a[2] || 99) - (+b[2] || 99)); return L.length ? `<h2>${t}</h2><div class="rosa">${L.map(carta).join("")}</div>` : ""; }).join("") + `<p class="nota">Presenze e gol di campionato e coppa.</p>`;
+    const viste = scelte("rosa", [["giocatori", "Giocatori"], ["cartellini", "Cartellini"]], tipoRosa);
+    if (tipoRosa === "cartellini") return viste + cartellini();
+    return viste + (D.rosa.every(p => p[6]) ? scelte("dove", [["tutto", "Tutto"], ["camp", "Campionato"], ["coppa", "Coppa"]], dove) : "") + `<p class="nota">Tocca un giocatore per la sua scheda. <a href="#club/CAM">Il cammino della squadra</a></p>` + R.map(([r, t]) => { const L = D.rosa.filter(p => p[1] === r).sort((a, b) => (+a[2] || 99) - (+b[2] || 99)); return L.length ? `<h2>${t}</h2><div class="rosa">${L.map(p => carta(p, dove)).join("")}</div>` : ""; }).join("") + `<p class="nota">${{tutto: "Presenze e gol di campionato e coppa insieme.", camp: "Solo campionato.", coppa: "Solo coppa."}[dove]}</p>`;
   },
   partita(id) {
     const g = campionato().concat(coppaNostra()).find(x => x.u === "#partita/" + id);
@@ -145,14 +150,25 @@ const pagine = {
     const camp = L.filter(y => !y.g.coppa).reduce((s, y) => s + y.L.length, 0), media = p && +p[3] ? (p[4] / p[3]).toLocaleString("it-IT", {maximumFractionDigits: 2}) : "";
     const una = (c, g) => `${c} ${c === 1 ? "gol" : "gol"}${g.filter(y => y[2] === "r").length ? ` (${g.filter(y => y[2] === "r").length} su rigore)` : ""}`;
     return `${indietro}<div class="capo">${p && p[2] ? `<span class="maglia">${e(p[2])}</span>` : stemma(k, 84)}<div><h2>${e(n)}</h2><p>${p ? e(p[1]) + ", " : ""}${club(k)}</p></div></div>
-      ${p ? tessere([["Presenze", +p[3]], x && ["Da titolare", +x[6]], !por && ["Gol", +p[4]], ["Assist", +p[5]], !por && +p[4] && ["Gol a partita", media], por && x && ["Partite senza subire gol", +x[7]]]) : tessere([["Gol in campionato", m ? +m[2] : camp], m && ["Su rigore", +m[3]], pos && ["Posto tra i marcatori", pos + "°"]])}
-      ${x ? `<table class="divisa"><thead><tr><th class="n"></th><th>Presenze</th>${por ? "" : "<th>Gol</th>"}<th>Assist</th></tr></thead><tbody><tr><td class="n">Campionato</td><td>${+x[0]}</td>${por ? "" : `<td>${+x[1]}</td>`}<td>${+x[2]}</td></tr><tr><td class="n">Coppa</td><td>${+x[3]}</td>${por ? "" : `<td>${+x[4]}</td>`}<td>${+x[5]}</td></tr></tbody></table>` : ""}
+      ${p ? tessere([["Presenze", +p[3]], x && ["Da titolare", +x[6]], !por && ["Gol", +p[4]], ["Assist", +p[5]], !por && +p[4] && ["Gol a partita", media], por && x && ["Partite senza subire gol", +x[7]], x && x.length > 8 && ["Cartellini gialli", cart(0, x[8] + x[10])], x && x.length > 8 && ["Cartellini rossi", cart(1, x[9] + x[11])]]) : tessere([["Gol in campionato", m ? +m[2] : camp], m && ["Su rigore", +m[3]], pos && ["Posto tra i marcatori", pos + "°"]])}
+      ${x ? `<table class="divisa"><thead><tr><th class="n"></th><th>Presenze</th>${por ? "" : "<th>Gol</th>"}<th>Assist</th>${x.length > 8 ? `<th>${cart(0, "")}</th><th>${cart(1, "")}</th>` : ""}</tr></thead><tbody><tr class="rc"><td class="n">Campionato</td><td>${+x[0]}</td>${por ? "" : `<td>${+x[1]}</td>`}<td>${+x[2]}</td>${x.length > 8 ? `<td>${+x[8]}</td><td>${+x[9]}</td>` : ""}</tr><tr class="rk"><td class="n">Coppa</td><td>${+x[3]}</td>${por ? "" : `<td>${+x[4]}</td>`}<td>${+x[5]}</td>${x.length > 8 ? `<td>${+x[10]}</td><td>${+x[11]}</td>` : ""}</tr></tbody></table>` : ""}
       ${p && pos ? `<p>${pos}° tra i marcatori del campionato con ${+m[2]} gol.</p>` : ""}
-      ${L.length ? `<h2>Partite in cui ha segnato</h2>${L.map(y => riga(y.g, `${una(y.L.length, y.L)}, ${e(y.g.titolo.toLowerCase())}, ${data(y.g.q)}`)).join("")}` : ""}`;
+      ${L.length ? `<h2>Partite in cui ha segnato</h2>${L.map(y => riga(y.g, sotto(y.g, una(y.L.length, y.L)))).join("")}` : ""}
+      ${p && (p[7] || []).length ? `<h2>Cartellini, partita per partita</h2>${p[7].map(c => ({c, g: nostre().find(g => g.q === c[0] && !!g.coppa === !!c[3])})).filter(y => y.g).sort((a, b) => perData(b.g, a.g)).map(({c, g}) => riga(g, sotto(g, [+c[1] && cart(0, c[1] > 1 ? "×" + +c[1] : ""), +c[2] && cart(1, "")].filter(Boolean).join(" ")))).join("")}` : ""}`;
   }
 };
 const MADRE = {partita: "calendario", club: "classifica", giocatore: "marcatori"};
-function carta(p) { return `<a class="carta" href="${e(urlG("CAM", p[0]))}"><b>${e(p[2]) || "·"}</b><span>${e(p[0])}<small>${+p[3]} ${+p[3] === 1 ? "presenza" : "presenze"}${p[1] !== "Portiere" && +p[4] ? `, ${+p[4]} gol` : ""}</small></span></a>`; }
+function carta(p, c) {
+  const x = p[6], [q, g] = x && c === "camp" ? [x[0], x[1]] : x && c === "coppa" ? [x[3], x[4]] : [p[3], p[4]];
+  return `<a class="carta" href="${e(urlG("CAM", p[0]))}"><b>${e(p[2]) || "·"}</b><span>${e(p[0])}<small>${+q} ${+q === 1 ? "presenza" : "presenze"}${p[1] !== "Portiere" && +g ? `, ${+g} gol` : ""}</small></span></a>`;
+}
+function cartellini() {
+  if (!D.rosa.some(p => p[6] && p[6].length > 8)) return '<p class="vuoto">I cartellini compaiono dopo il prossimo aggiornamento dal gestionale.</p>';
+  const L = D.rosa.filter(p => p[6] && p[6].length > 8).map(p => ({p, c: p[6].slice(8).map(Number)})).filter(r => r.c.some(Boolean)).sort((a, b) => (b.c[0] + b.c[2]) - (a.c[0] + a.c[2]) || (b.c[1] + b.c[3]) - (a.c[1] + a.c[3]) || a.p[0].localeCompare(b.p[0]));
+  const T = [0, 1, 2, 3].map(i => L.reduce((s, r) => s + r.c[i], 0)), cella = (n, k) => `<td class="${k}${n ? " p" : " zero"}">${n}</td>`, G = cart(0, ""), R = cart(1, "");
+  return `<h2>Cartellini</h2>${tessere([["Gialli in campionato", cart(0, T[0])], ["Rossi in campionato", cart(1, T[1])], ["Gialli in coppa", cart(0, T[2])], ["Rossi in coppa", cart(1, T[3])]])}
+    ${L.length ? `<table class="cartellini"><thead><tr><th class="n" rowspan="2">Giocatore</th><th class="gc" colspan="2" scope="colgroup">Campionato</th><th class="gk" colspan="2" scope="colgroup">Coppa</th></tr><tr><th>${G}</th><th>${R}</th><th>${G}</th><th>${R}</th></tr></thead><tbody>${L.map(({p, c}) => `<tr><td class="n">${gioc("CAM", p[0])}</td>${cella(c[0], "cc")}${cella(c[1], "cc")}${cella(c[2], "ck")}${cella(c[3], "ck")}</tr>`).join("")}</tbody></table><p class="nota">Tocca un giocatore per vedere in quali partite. Contano solo i giocatori oggi in rosa.</p>` : '<p class="vuoto">Nessun cartellino.</p>'}`;
+}
 function mostra(su, alto) {
   if (!D) return;
   const parti = location.hash.slice(1).split("/").map(x => { try { return decodeURIComponent(x); } catch { return ""; } }), k = Object.hasOwn(pagine, parti[0]) ? parti[0] : "home";
@@ -163,13 +179,12 @@ function mostra(su, alto) {
   $("#quando").textContent = D.quando ? "Aggiornato il " + new Date(D.quando).toLocaleString("it-IT", {day:"numeric", month:"long", hour:"2-digit", minute:"2-digit"}) : "";
   if (su) scrollTo(0, alto || 0);
 }
-// Diretta: vale la più recente tra gestionale e collaboratori, finché non c'è il risultato ufficiale.
-function viva(x, v) {
+// Diretta scritta dal gestionale, finché non c'è il risultato ufficiale.
+function viva(x) {
   const prima = D; D = x;
   try {
     const L = [];
     if (x.live) L.push({...x.live, t: x.quando});
-    if (v && v.v === 1 && v.g && Array.isArray(v.m)) L.push({...v.g, f: v.f, m: v.m.map(y => [y.l, y.n || "Non indicato", y.x]), t: v.t});
     return L.filter(l => { const eta = Date.now() - new Date(l.t); return ["1", "I", "2", "F"].includes(l.f) && eta < (l.f === "F" ? 48 : 3) * 36e5 && !nostre().some(g => g.r && (g.id === l.id || g.q === l.q)); }).sort((a, b) => a.t < b.t ? 1 : -1)[0] || null;
   } finally { D = prima; }
 }
@@ -177,10 +192,10 @@ const FASI = {1: "Primo tempo", I: "Intervallo", 2: "Secondo tempo"};
 const schedaViva = l => { const c = k => l.m.filter(y => y[0] === k).length; return `<h2>${l.f === "F" ? "Partita finita" : "Si sta giocando"}</h2><section class="gara viva"><p class="quando">${l.f === "F" ? "" : "<b>In diretta</b>"}${e(l.titolo)}${FASI[l.f] ? ", " + FASI[l.f].toLowerCase() : ""}</p><div class="sfida"><div>${stemma(l.h, 64)}${club(l.h, l.nh)}</div><div class="ris">${c("h")}-${c("a")}</div><div>${stemma(l.a, 64)}${club(l.a, l.na)}</div></div>${gol(l)}<p class="ora">${l.f === "F" ? "Risultato da confermare" : "Ultimo aggiornamento alle " + new Date(l.t).toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"})}</p></section>`; };
 function valido(x) { return x && x.v === 1 && Array.isArray(x.giornate) && x.giornate.length && Array.isArray(x.classifica) && Array.isArray(x.marcatori) && Array.isArray(x.coppa) && Array.isArray(x.rosa) && x.squadre; }
 let testo = "";
-function usa(x, v) { if (!valido(x)) return false; const t = JSON.stringify([x, v, x.live && viva(x, v) ? 1 : 0, !!viva(x, v)]); if (t === testo) return true; const prima = !D; testo = t; D = x; V = viva(x, v); try { mostra(prima); } catch (err) { console.error(err); } return true; }
+function usa(x) { if (!valido(x)) return false; const t = JSON.stringify([x, !!viva(x)]); if (t === testo) return true; const prima = !D; testo = t; D = x; V = viva(x); try { mostra(prima); } catch (err) { console.error(err); } return true; }
 async function carica() {
-  try { const r = await leggiFoglio(); if (usa(r.dati, r.diretta)) return; } catch (err) { console.warn(err.message); }
-  if (!D) try { usa(await (await fetch("dati.json")).json(), null); } catch { }
+  try { if (usa(await leggiFoglio())) return; } catch (err) { console.warn(err.message); }
+  if (!D) try { usa(await (await fetch("dati.json")).json()); } catch { }
   if (!D) $("#pagina").innerHTML = '<p class="vuoto">Non riesco a caricare i dati. Controlla la connessione e riprova.</p>';
 }
 // Tornando indietro si ritrova il punto in cui si era.
@@ -197,6 +212,8 @@ document.addEventListener("click", x => {
   if ("g" in d) { giorno = D.giornate[+d.g].d; mostra(); }
   if (d.cl) { tipoCl = d.cl; mostra(); }
   if (d.cal) { tipoCal = d.cal; mostra(); }
+  if (d.rosa) { tipoRosa = d.rosa; mostra(); }
+  if (d.dove) { dove = d.dove; mostra(); }
   if (d.vai) { giorno = +d.vai; tipoCal = "giornata"; location.hash = "#calendario"; }
   if ("indietro" in d) { if (pila.length > 1) history.back(); else location.hash = "#home"; }
 });
