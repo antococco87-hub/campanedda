@@ -38,9 +38,9 @@ const PAROLA = {V: "Vittoria", N: "Pareggio", P: "Sconfitta"};
 const pallini = (L, k) => `<ul class="forma">${L.map(g => `<li><a class="${esito(g, k)}" href="${g.u}" title="${e(g.nh)}-${e(g.na)} ${e(g.r)}" aria-label="${PAROLA[esito(g, k)]}: ${e(g.nh)}-${e(g.na)} ${e(g.r)}">${esito(g, k)}</a></li>`).join("")}</ul>`;
 const inCorso = g => V && V.f !== "F" && !g.r && (g.id === V.id || V.q === g.q && noi(g));
 const scheda = g => `<a class="gara" href="${g.u}"><p class="quando">${e(g.titolo)}, ${data(g.q, true)}${!g.r && g.o ? " alle " + e(g.o) : ""}</p>
-  <div class="sfida"><div>${stemma(g.h, 64)}${e(g.nh)}</div><div class="ris${g.r ? "" : " poi"}">${g.r ? e(g.r) : "contro"}</div><div>${stemma(g.a, 64)}${e(g.na)}</div></div>${g.r ? gol(g, true) : ""}${g.t ? '<p class="quando">A tavolino</p>' : ""}<span class="apri">Apri la partita</span></a>`;
+  <div class="sfida"><div>${stemma(g.h, 64)}${e(g.nh)}</div><div class="ris${g.r ? "" : " poi"}">${g.r ? e(g.r) : "contro"}</div><div>${stemma(g.a, 64)}${e(g.na)}</div></div>${g.r ? gol(g, true) : ""}${g.t ? '<p class="quando">A tavolino</p>' : ""}<span class="apri">Apri la partita ›</span></a>`;
 const punti = g => { const c = k => V.m.filter(y => y[0] === k).length; return `${c("h")}-${c("a")}`; };
-const riga = (g, sotto) => `<a class="giorno riga${noi(g) ? " noi" : ""}" href="${g.u}"><span>${e(g.nh)}</span><b class="${inCorso(g) ? "ora-viva" : g.r ? "" : "ora"}">${inCorso(g) ? punti(g) : g.r ? e(g.r) : e(g.o) || "-"}</b><span>${e(g.na)}</span>${sotto ? `<small>${sotto}</small>` : ""}</a>`;
+const riga = (g, sotto) => `<a class="giorno riga${noi(g) ? " noi" : ""}" href="${g.u}"><span class="sq casa"><span>${e(g.nh)}</span>${stemma(g.h, 26)}</span><b class="${inCorso(g) ? "ora-viva" : g.r ? "" : "ora"}">${inCorso(g) ? punti(g) : g.r ? e(g.r) : e(g.o) || "-"}</b><span class="sq">${stemma(g.a, 26)}<span>${e(g.na)}</span></span>${sotto ? `<small>${sotto}</small>` : ""}</a>`;
 const scelte = (nomeS, L, v) => `<div class="scelte" role="group">${L.map(([k, t]) => `<button data-${nomeS}="${k}" aria-pressed="${k === v}">${t}</button>`).join("")}</div>`;
 const tessere = L => `<dl class="tessere">${L.filter(Boolean).map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
 const ZONE = {promo: "Promozione diretta", playoff: "Spareggi promozione", playout: "Spareggi salvezza", rel: "Retrocessione"};
@@ -77,8 +77,8 @@ const pagine = {
     return `${V ? schedaViva(V) : ""}${pross ? `<h2>Prossima partita</h2>${scheda(pross)}` : ""}
       ${ultima ? `<h2>Ultimo risultato</h2>${scheda(ultima)}` : ""}
       ${fatte.length ? `<h2>Ultime partite</h2>${pallini(fatte.slice(-5), "CAM")}<p class="nota">Tocca un pallino per aprire la partita.</p>` : ""}
-      ${p >= 0 ? `<h2>${p + 1}° posto in classifica</h2>${tabella(cl.slice(da, da + 5), D.zone)}<p><a href="#classifica">Tutta la classifica</a></p>` : ""}
-      ${B.length ? `<h2>I nostri marcatori</h2><div class="rosa">${B.map(p => carta(p)).join("")}</div><p><a href="#squadra">Tutta la squadra</a></p>` : ""}`;
+      ${p >= 0 ? `<h2>${p + 1}° posto in classifica</h2>${tabella(cl.slice(da, da + 5), D.zone)}<p><a href="#classifica">Tutta la classifica ›</a></p>` : ""}
+      ${B.length ? `<h2>I nostri marcatori</h2><div class="rosa">${B.map(p => carta(p)).join("")}</div><p><a href="#squadra">Tutta la squadra ›</a></p>` : ""}`;
   },
   calendario() {
     const sc = scelte("cal", [["giornata", "Per giornata"], ["noi", "Solo Campanedda"]], tipoCal);
@@ -109,13 +109,13 @@ const pagine = {
     if (!D.coppa.length) return `<p class="vuoto">La coppa non è ancora iniziata.</p>`;
     return D.coppa.map((T, i) => ({T, i})).reverse().map(({T, i}) => `<h2>${e(T.n)}</h2>${T.g.map((c, j) => { const s = (x, n) => x ? e(x.split("-")[n]) : "";
       const r = (n, l) => `<div class="${c.w === l ? "w" : ""}"><span>${e(n)}</span><span>${s(c.an, l)}</span><span>${s(c.ri, 1 - l)}</span><span>${c.dc ? "(" + s(c.dc, l) + ")" : ""}</span></div>`;
-      return `<div class="coppia${c.noi ? " noi" : ""}">${r(c.a, 0)}${r(c.b, 1)}${(c.noi || []).length ? `<p class="due-link">${c.noi.map((x, y) => `<a href="#partita/K-${i}-${j}-${y}">Apri ${e((x.l || "la partita").toLowerCase())}</a>`).join("")}</p>` : ""}</div>`; }).join("")}`).join("") + `<p class="nota">In colonna: andata, ritorno e, tra parentesi, i rigori. In grassetto chi passa il turno.</p>`;
+      return `<div class="coppia${c.noi ? " noi" : ""}">${r(c.a, 0)}${r(c.b, 1)}${(c.noi || []).length ? `<p class="due-link">${c.noi.map((x, y) => `<a href="#partita/K-${i}-${j}-${y}">Apri ${e((x.l || "la partita").toLowerCase())} ›</a>`).join("")}</p>` : ""}</div>`; }).join("")}`).join("") + `<p class="nota">In colonna: andata, ritorno e, tra parentesi, i rigori. In grassetto chi passa il turno.</p>`;
   },
   squadra() {
     const R = [["Portiere","Portieri"],["Difensore","Difensori"],["Centrocampista","Centrocampisti"],["Attaccante","Attaccanti"]];
     const viste = scelte("rosa", [["giocatori", "Giocatori"], ["cartellini", "Cartellini"]], tipoRosa);
     if (tipoRosa === "cartellini") return viste + cartellini();
-    return viste + (D.rosa.every(p => p[6]) ? scelte("dove", [["tutto", "Tutto"], ["camp", "Campionato"], ["coppa", "Coppa"]], dove) : "") + `<p class="nota">Tocca un giocatore per la sua scheda. <a href="#club/CAM">Il cammino della squadra</a></p>` + R.map(([r, t]) => { const L = D.rosa.filter(p => p[1] === r).sort((a, b) => (+a[2] || 99) - (+b[2] || 99)); return L.length ? `<h2>${t}</h2><div class="rosa">${L.map(p => carta(p, dove)).join("")}</div>` : ""; }).join("") + `<p class="nota">${{tutto: "Presenze e gol di campionato e coppa insieme.", camp: "Solo campionato.", coppa: "Solo coppa."}[dove]}</p>`;
+    return viste + (D.rosa.every(p => p[6]) ? scelte("dove", [["tutto", "Tutto"], ["camp", "Campionato"], ["coppa", "Coppa"]], dove) : "") + `<p class="nota">Tocca un giocatore per la sua scheda. <a href="#club/CAM">Il cammino della squadra ›</a></p>` + R.map(([r, t]) => { const L = D.rosa.filter(p => p[1] === r).sort((a, b) => (+a[2] || 99) - (+b[2] || 99)); return L.length ? `<h2>${t}</h2><div class="rosa">${L.map(p => carta(p, dove)).join("")}</div>` : ""; }).join("") + `<p class="nota">${{tutto: "Presenze e gol di campionato e coppa insieme.", camp: "Solo campionato.", coppa: "Solo coppa."}[dove]}</p>`;
   },
   partita(id) {
     const g = campionato().concat(coppaNostra()).find(x => x.u === "#partita/" + id);
